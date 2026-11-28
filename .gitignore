@@ -42,3 +42,5 @@ next-env.d.ts
 
 # unused/generated files
 contrast-test-results.json
+# 由 scripts/build-sw.mjs 从 scripts/sw-template.js 生成
+public/sw.js
