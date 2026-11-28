@@ -291,6 +291,13 @@ function PlayerContent() {
   // Track current source for switching
   const [currentSourceId, setCurrentSourceId] = useState(source);
   const playerTimeRef = useRef(0);
+  // 播放器内切集后不再复用历史断点，保证切集从 0 开始
+  const [episodeSwitchCount, setEpisodeSwitchCount] = useState(0);
+
+  // 换源（同一集续播）或换片时，重新允许使用 t 参数/历史断点
+  useEffect(() => {
+    setEpisodeSwitchCount(0);
+  }, [source, videoId]);
 
   useEffect(() => {
     setCurrentSourceId(source);
@@ -349,10 +356,13 @@ function PlayerContent() {
     setCurrentEpisode(index);
     setPlayUrl(episode.url);
     setVideoError('');
+    setEpisodeSwitchCount((count) => count + 1);
 
     // Update URL to reflect current episode
     const params = new URLSearchParams(searchParams.toString());
     params.set('episode', index.toString());
+    // 切集必须从 0 开始，清除此前的换源续播时间点，否则后续每一集都会跳到该固定时间
+    params.delete('t');
     router.replace(`/player?${params.toString()}`, { scroll: false });
   }, [searchParams, router, setCurrentEpisode, setPlayUrl, setVideoError]);
 
@@ -449,6 +459,7 @@ function PlayerContent() {
                   playUrl={playUrl}
                   videoId={videoId || undefined}
                   currentEpisode={currentEpisode}
+                  hasSwitchedEpisode={episodeSwitchCount > 0}
                   onBack={() => router.back()}
                   totalEpisodes={videoData?.episodes?.length || 0}
                   onNextEpisode={handleNextEpisode}

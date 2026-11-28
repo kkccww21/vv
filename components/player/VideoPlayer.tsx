@@ -13,6 +13,8 @@ interface VideoPlayerProps {
   videoId?: string;
   currentEpisode: number;
   onBack: () => void;
+  // 播放器内是否已经切过集（切集后不再续播历史断点）
+  hasSwitchedEpisode?: boolean;
   // Episode navigation props for auto-skip/auto-next
   totalEpisodes?: number;
   onNextEpisode?: () => void;
@@ -32,6 +34,7 @@ export function VideoPlayer({
   videoId,
   currentEpisode,
   onBack,
+  hasSwitchedEpisode = false,
   totalEpisodes,
   onNextEpisode,
   isReversed = false,
@@ -66,6 +69,10 @@ export function VideoPlayer({
 
   // Get saved progress for this video
   const getSavedProgress = () => {
+    // 播放器内切过集后不再复用任何续播点，保证「下一集」/选集从 0 开始。
+    // 必须放在 t 参数之前：切集瞬间 URL 还没更新，旧 t 值仍然存在
+    if (hasSwitchedEpisode) return 0;
+
     // Check for explicit time parameter (from source switch)
     const timeParam = searchParams.get('t');
     if (timeParam) {

@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { formatTime } from '@/lib/utils/format-utils';
 import { usePlaybackPolling } from '../usePlaybackPolling';
 
 interface UsePlaybackControlsProps {
+    src: string;
     videoRef: React.RefObject<HTMLVideoElement | null>;
     isPlaying: boolean;
     setIsPlaying: (playing: boolean) => void;
@@ -24,6 +25,7 @@ interface UsePlaybackControlsProps {
 }
 
 export function usePlaybackControls({
+    src,
     videoRef,
     isPlaying,
     setIsPlaying,
@@ -43,6 +45,10 @@ export function usePlaybackControls({
     volume,
     isMuted
 }: UsePlaybackControlsProps) {
+    // 记录已完成元数据加载的播放源。切换剧集后、新源 ready 之前到达的进度事件
+    // 仍属于上一集，必须忽略，否则会把上一集的播放位置存成新一集的断点
+    const loadedSrcRef = useRef<string | null>(null);
+
     const updateBufferedTime = useCallback(() => {
         if (!videoRef.current) return;
 
@@ -87,6 +93,8 @@ export function usePlaybackControls({
 
     const handleTimeUpdateEvent = useCallback(() => {
         if (!videoRef.current || isDraggingProgressRef.current) return;
+        // 新播放源尚未加载完成时，忽略旧视频抛出的进度
+        if (loadedSrcRef.current !== src) return;
         const current = videoRef.current.currentTime;
         const total = videoRef.current.duration;
         setCurrentTime(current);
@@ -95,10 +103,11 @@ export function usePlaybackControls({
         if (onTimeUpdate) {
             onTimeUpdate(current, total);
         }
-    }, [videoRef, isDraggingProgressRef, setCurrentTime, setDuration, updateBufferedTime, onTimeUpdate]);
+    }, [src, videoRef, isDraggingProgressRef, setCurrentTime, setDuration, updateBufferedTime, onTimeUpdate]);
 
     const handleLoadedMetadata = useCallback(() => {
         if (!videoRef.current) return;
+        loadedSrcRef.current = src;
         setDuration(videoRef.current.duration);
         updateBufferedTime();
         // Removed setIsLoading(false) because metadata loading is too early.
@@ -124,7 +133,7 @@ export function usePlaybackControls({
         videoRef.current.play().catch((err: Error) => {
             console.warn('Autoplay was prevented:', err);
         });
-    }, [videoRef, setDuration, updateBufferedTime, initialTime, playbackRate, volume, isMuted]);
+    }, [src, videoRef, setDuration, updateBufferedTime, initialTime, playbackRate, volume, isMuted]);
 
     // Handle late initialization of initialTime (e.g. from async storage hydration)
     useEffect(() => {
