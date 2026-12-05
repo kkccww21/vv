@@ -1,0 +1,15 @@
+# ACME HTTP-01 挑战入口，其余请求 404
+:80 {
+	abort
+}
+
+# 域名：Let's Encrypt 自动签发/续期
+https://rock.iflow.eu.org {
+	reverse_proxy srh:80
+}
+
+# 8443：保留自签证书（本地/内网用）
+:8443 {
+	tls /etc/caddy/redis.crt /etc/caddy/redis.key
+	reverse_proxy srh:80
+}

@@ -1,0 +1,41 @@
+services:
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    volumes:
+      - redis-data:/data
+    command: ["redis-server", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
+    # 不映射端口，只允许 SRH 容器访问
+
+  srh:
+    image: hiett/serverless-redis-http:latest
+    restart: unless-stopped
+    environment:
+      SRH_MODE: env
+      SRH_TOKEN: 94dd536ebabcc40f498d6a1f03772b2a371bef722a468218c7e7a19148ca8c77
+      SRH_CONNECTION_STRING: redis://redis:6379
+      SRH_MAX_CONNECTIONS: "3"
+    depends_on:
+      - redis
+    # 不映射端口，只允许 caddy 反代访问
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "8443:8443"
+      - "443:443"
+      - "80:80"
+    deploy:
+      resources:
+        limits:
+          memory: 64m   # 当前实际 ~10MB，留足 ACME/证书处理余量
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./tls/redis.crt:/etc/caddy/redis.crt:ro
+      - ./tls/redis.key:/etc/caddy/redis.key:ro
+      - caddy-data:/config
+
+volumes:
+  redis-data:
+  caddy-data:
